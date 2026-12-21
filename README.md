@@ -22,6 +22,13 @@ Windows専用の LayerExDraw プラグインのサブセットとして実装し
   2. 描画時には登録名を指定して `GdiPlus.Font` を作成。イタリックや変形などの指定がこれで可能
   3. フォントを指定して `drawString()` で描画
 
+- **本体の SVG の描き手になる**
+
+  吉里吉里Z の本体は SVG を描く部品を持ちません。このプラグインを読み込むと、本体の
+  «ベクタ画像を画素にする口» (`TVPRegisterVectorImageRasterizer`) に ThorVG の SVG 読み込みを
+  登録し、Elements の画面の SVG 画像やパッドのアイコン (`pad_icon`) が SVG で描かれるように
+  なります。画面を出す前に `Plugins.link("layerExVector.dll")` しておいてください
+
 ## 使い方
 
 [manual.tjs](manual.tjs) 参照

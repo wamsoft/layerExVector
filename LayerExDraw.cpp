@@ -20,6 +20,57 @@ static tvg::Matrix mulMatrix(const tvg::Matrix &a, const tvg::Matrix &b);
 
 extern void RegisterLayerExVectorLicenses();   // LicensesGen.cpp (生成物)
 
+#ifdef TVP_HAS_VECTOR_IMAGE_API
+// 本体の «ベクタ画像を画素にする口» に ThorVG の SVG 読み込みを登録する。
+// 本体は SVG を描く部品を持たないので、Elements の SVG 画像やパッドのアイコンは
+// このプラグインが読み込まれているときだけ SVG で描かれる。
+static bool RasterizeVectorImage(const tjs_uint8 *data, tjs_uint size, const tjs_char *ext,
+	tjs_real scale, tTVPVectorImageAlloc alloc, void *ctx, tjs_real *naturalw, tjs_real *naturalh)
+{
+	if (!data || !size || !ext || scale <= 0) return false;
+	ttstr e(ext);
+	e.ToLowerCase();
+	if (e != TJS_W("svg")) return false;
+	auto *pic = tvg::Picture::gen();
+	if (!pic) return false;
+	if (pic->load(reinterpret_cast<const char *>(data), size, "svg", nullptr, true) != tvg::Result::Success) {
+		tvg::Paint::rel(pic);
+		return false;
+	}
+	float w = 0, h = 0;
+	if (pic->size(&w, &h) != tvg::Result::Success || w <= 0 || h <= 0) {
+		tvg::Paint::rel(pic);
+		return false;
+	}
+	const tjs_int pw = (tjs_int)std::ceil(w * scale), ph = (tjs_int)std::ceil(h * scale);
+	tjs_uint32 *px = alloc(ctx, pw, ph);
+	if (!px) {
+		tvg::Paint::rel(pic);
+		return false;
+	}
+	std::memset(px, 0, sizeof(tjs_uint32) * pw * ph);
+	pic->size(w * (float)scale, h * (float)scale);
+	auto *cv = tvg::SwCanvas::gen();
+	bool ok = false;
+	if (cv) {
+		cv->target(px, (uint32_t)pw, (uint32_t)pw, (uint32_t)ph, tvg::ColorSpace::ARGB8888);
+		ok = cv->add(pic) == tvg::Result::Success;   // 以後 pic は canvas の持ち物
+		if (ok) {
+			cv->update();
+			ok = cv->draw(false) == tvg::Result::Success;
+			cv->sync();
+		}
+		delete cv;
+	} else {
+		tvg::Paint::rel(pic);
+	}
+	if (naturalw) *naturalw = w;
+	if (naturalh) *naturalh = h;
+	return ok;
+}
+static bool VectorImageRegistered = false;
+#endif
+
 void initThorvg()
 {
     // 同梱コンポーネント (ThorVG 等) のライセンス文を本体へ登録する
@@ -27,6 +78,14 @@ void initThorvg()
     RegisterLayerExVectorLicenses();
     // 利用するスレッド数を指定 (0 ならメインスレッドのみ、1 以上ならその数だけワーカースレッドを起動)
     tvg::Initializer::init(4);
+#ifdef TVP_HAS_VECTOR_IMAGE_API
+    // 古い本体にはこの口が無い (呼ぶと例外) ので、無ければ何もしない
+    try {
+        TVPRegisterVectorImageRasterizer(RasterizeVectorImage);
+        VectorImageRegistered = true;
+    } catch (...) {
+    }
+#endif
 #ifdef LAYEREXVECTOR_TVG_GW
     // gw テキストローダ使用時: 本体の glyphware ブリッジをこの DLL 内の
     // thorvg コピーへ注入する (thorvg を静的リンクしているため、exe 側で
@@ -38,6 +97,12 @@ void initThorvg()
 // thorvg 終了
 void deInitThorvg()
 {
+#ifdef TVP_HAS_VECTOR_IMAGE_API
+    if (VectorImageRegistered) {
+        TVPUnregisterVectorImageRasterizer(RasterizeVectorImage);
+        VectorImageRegistered = false;
+    }
+#endif
     tvg::Initializer::term();
 }
 

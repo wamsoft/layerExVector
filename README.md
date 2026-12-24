@@ -29,6 +29,27 @@ Windows専用の LayerExDraw プラグインのサブセットとして実装し
   登録し、Elements の画面の SVG 画像やパッドのアイコン (`pad_icon`) が SVG で描かれるように
   なります。画面を出す前に `Plugins.link("layerExVector.dll")` しておいてください
 
+- **Lottie アニメーションを再生できる (`LottiePlayer` クラス)**
+
+  Lottie (Bodymovin の JSON) を読み、時間を進めながらレイヤへ描きます。ループ・コマ指定・
+  区間やマーカーを指定した再生ができます。描画は CPU で行います
+
+  dotLottie (画像やフォントを zip で束ねたもの。v1 / v2) もそのまま開けます。素の JSON が
+  参照する外部の画像・フォントは、JSON からの相対パスか検索パスにあれば読み込みます。
+  使える画像は PNG / JPEG / SVG です (WebP は不可)。dotLottie のテーマと
+  ステートマシンには対応していません
+
+  ```
+  var p = new LottiePlayer();
+  if (p.open("sample.lottie")) {
+      p.setSize(640, 360);
+      p.loop = true;
+      p.play();
+      // 毎フレーム: 経過ミリ秒を渡し、絵が変わったときだけ描く
+      if (p.progress(diff)) p.render(layer);
+  }
+  ```
+
 ## 使い方
 
 [manual.tjs](manual.tjs) 参照

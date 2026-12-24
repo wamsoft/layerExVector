@@ -79,6 +79,13 @@ endif()
 # のライセンスを登録する。 OFF のときはソースが 1 本もコンパイルされないので
 # 一覧に出さない (licenses/manifest.json の "when" と対応)。
 if(TVG_LOADER_LOTTIE)
+    target_sources(layerExVector PRIVATE LottiePlayer.cpp LottiePackage.cpp)   # LottiePlayer クラス
+    # dotLottie (zip で束ねた .lottie) の読み出し
+    find_package(ZLIB REQUIRED)
+    target_link_libraries(layerExVector PRIVATE ZLIB::ZLIB)
+    # thorvg 同梱の RapidJSON は thorvg 内部のヘッダ (tvgCommon.h / 生成物の config.h) に依存する
+    set_property(SOURCE LottiePackage.cpp APPEND PROPERTY INCLUDE_DIRECTORIES
+        "${CMAKE_CURRENT_SOURCE_DIR}/thorvg/src/common" "$<TARGET_PROPERTY:thorvg,BINARY_DIR>")
     target_compile_definitions(layerExVector PRIVATE TVP_LICENSE_WITH_LOTTIE=1)
     # 本体の install がライセンス文を書き出すかどうかの判定に使う
     # (target のコンパイル定義は外から見えないため、 GLOBAL へも出しておく)。

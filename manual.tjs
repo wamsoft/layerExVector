@@ -663,3 +663,91 @@ class Layer {
 	function drawImageAffine(src, sleft, stop, swidth, sheight, affine, A, B, C, D, E, F);
 
 };
+
+/**
+ * Lottie アニメーション (Bodymovin の JSON / zip で束ねた dotLottie) のプレイヤー
+ *
+ * 時計は持ちません。毎フレーム progress() に経過時間を渡し、真が返ったら render() で描きます。
+ */
+class LottiePlayer {
+
+	function LottiePlayer();
+
+	/**
+	 * 読み込み。読み込み済みのものは閉じます。
+	 * @param filename ファイル名 (吉里吉里のストレージ名)
+	 *   dotLottie は中の画像・フォントごと読みます。素の JSON が参照する外部の画像・フォントは、
+	 *   JSON からの相対パス、無ければファイル名だけで検索パスから探します。
+	 *   使える画像は PNG / JPEG / SVG です。読めない画像は表示されず、ログに出ます。
+	 *   フォントはプラグインの終了まで保持されます (同じものは使い回します)。
+	 * @param animation dotLottie の中のアニメーションの id。省略すると既定 (無ければ先頭) のもの
+	 * @return 成功なら真。読めない形式や、指定した id が無いときは偽
+	 */
+	function open(filename, animation=void);
+
+	/// 閉じる
+	function close();
+
+	/**
+	 * 描画する大きさの指定。縦横比は保たず、この大きさに引き伸ばします。
+	 * 読み込み直後は元の大きさ (origWidth, origHeight) です。
+	 */
+	function setSize(width, height);
+
+	var width;       ///< 描画する幅
+	var height;      ///< 描画する高さ
+	var origWidth;   ///< 素材の幅 (読み取り専用)
+	var origHeight;  ///< 素材の高さ (読み取り専用)
+
+	/// 再生開始。終端にいるときは区間の先頭へ戻ります
+	function play();
+
+	/// 停止。位置はそのまま
+	function stop();
+
+	/**
+	 * 時間を進める
+	 * @param ms 経過時間 (ミリ秒)
+	 * @return 絵が変わったら真 (render() が必要)
+	 */
+	function progress(ms);
+
+	var current;     ///< 現在位置 (ミリ秒)
+	var frame;       ///< 現在位置 (コマ)
+	var loop;        ///< ループするか
+	var subframe;    ///< 真ならコマの間も補間して描く。既定は偽 (素材の fps のコマ単位)
+	var playing;     ///< 再生中か。ループなしで終端に達すると偽 (読み取り専用)
+	var fps;         ///< 素材の fps (読み取り専用)
+	var totalFrame;  ///< 総コマ数 (読み取り専用)
+	var duration;    ///< 長さ (ミリ秒。読み取り専用)
+	var markers;     ///< マーカー一覧 [ %[ name, begin, end ], ... ] (読み取り専用)
+
+	var animations;  ///< dotLottie に入っているアニメーションの id の配列。素の JSON では空 (読み取り専用)
+	var animation;   ///< 読み込んだアニメーションの id。素の JSON では空文字 (読み取り専用)
+
+	/**
+	 * 再生区間の指定 (コマ)
+	 */
+	function setSegment(begin, end);
+
+	/// 再生区間を全体に戻す
+	function clearSegment();
+
+	/**
+	 * マーカー名で再生区間を指定。長さ 0 のマーカーは、そこから最後までになります。
+	 * @return マーカーが無ければ偽
+	 */
+	function setMarker(name);
+
+	var segmentBegin; ///< 再生区間の先頭コマ (読み取り専用)
+	var segmentEnd;   ///< 再生区間の最後のコマ (読み取り専用)
+
+	/**
+	 * レイヤへ描画。描画範囲は (透明部分も含めて) 上書きされます。
+	 * レイヤの大きさは変えないので、先に setImageSize しておきます。
+	 * @param layer 描画先レイヤ
+	 * @param left  描画位置
+	 * @param top   描画位置
+	 */
+	function render(layer, left=0, top=0);
+};
